@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from database import engine
-from models.produto import Produto
+from models.produto import Produto, filtro_estoque_abaixo
 from schemas.produto import ProdutoCriar, ProdutoResposta
 from seguranca import exigir_usuario
 from cache import (invalidar_produto_cache, ler_produto_cache, salvar_produto_cache,)
@@ -111,15 +111,9 @@ def listar_produtos(
         consulta = consulta.where(Produto.preco <= preco_maximo)
 
     if estoque_abaixo_de is not None:
-        consulta = consulta.where(
-            Produto.quantidade_em_estoque < estoque_abaixo_de
-        )
+        consulta = consulta.where(filtro_estoque_abaixo(estoque_abaixo_de))
 
-    consulta = (
-        consulta.order_by(Produto.id)
-        .offset((pagina - 1) * tamanho)
-        .limit(tamanho)
-    )
+    consulta = (consulta.order_by(Produto.id) .offset((pagina - 1) * tamanho) .limit(tamanho))
 
     with Session(engine) as sessao:
         produtos = sessao.scalars(consulta).all()

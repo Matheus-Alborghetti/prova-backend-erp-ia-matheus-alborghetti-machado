@@ -26,3 +26,6 @@ class Produto(Base):
     data_atualizacao: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+def filtro_estoque_abaixo(limite: int):
+    return Produto.quantidade_em_estoque < limite
