@@ -9,7 +9,7 @@ url_banco = URL.create(
     drivername="postgresql+psycopg",
     username="erp",
     password=os.environ["POSTGRES_PASSWORD"],
-    host="localhost",
+    host=os.getenv("POSTGRES_HOST", "127.0.0.1"),
     port=5432,
     database="erp"
 )

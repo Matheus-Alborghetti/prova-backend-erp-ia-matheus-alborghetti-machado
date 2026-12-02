@@ -8,6 +8,7 @@ from models.produto import Produto
 from schemas.produto import ProdutoCriar, ProdutoResposta
 from seguranca import exigir_usuario
 from cache import (invalidar_produto_cache, ler_produto_cache, salvar_produto_cache,)
+from fila import enfileirar_alerta_estoque
 
 router = APIRouter(prefix="/produtos", tags=["Produtos"], dependencies=[Depends(exigir_usuario)])
 
@@ -18,7 +19,10 @@ def criar_produto(dados: ProdutoCriar) -> ProdutoResposta:
         sessao.add(produto)
         sessao.commit()
         sessao.refresh(produto)
-        return ProdutoResposta.model_validate(produto)
+        resposta = ProdutoResposta.model_validate(produto)
+
+    enfileirar_alerta_estoque(resposta.id, resposta.quantidade_em_estoque)
+    return resposta
 
 @router.get("/{produto_id}")
 def obter_produto(produto_id: int) -> ProdutoResposta:
@@ -57,7 +61,10 @@ def atualizar_produto(produto_id: int, dados: ProdutoCriar) -> ProdutoResposta:
         sessao.commit()
         sessao.refresh(produto)
         invalidar_produto_cache(produto_id)
-        return ProdutoResposta.model_validate(produto)
+        resposta = ProdutoResposta.model_validate(produto)
+
+    enfileirar_alerta_estoque(resposta.id, resposta.quantidade_em_estoque)
+    return resposta
 
 @router.delete("/{produto_id}", status_code=status.HTTP_204_NO_CONTENT)
 def deletar_produto(produto_id: int) -> Response:
