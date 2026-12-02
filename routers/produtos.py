@@ -7,6 +7,7 @@ from database import engine
 from models.produto import Produto
 from schemas.produto import ProdutoCriar, ProdutoResposta
 from seguranca import exigir_usuario
+from cache import (invalidar_produto_cache, ler_produto_cache, salvar_produto_cache,)
 
 router = APIRouter(prefix="/produtos", tags=["Produtos"], dependencies=[Depends(exigir_usuario)])
 
@@ -21,11 +22,27 @@ def criar_produto(dados: ProdutoCriar) -> ProdutoResposta:
 
 @router.get("/{produto_id}")
 def obter_produto(produto_id: int) -> ProdutoResposta:
+    produto_em_cache = ler_produto_cache(produto_id)
+    if produto_em_cache is not None:
+        return produto_em_cache
+
+    consulta = (
+        select(Produto)
+        .where(Produto.id == produto_id)
+        .with_for_update(read=True)
+    )
+
     with Session(engine) as sessao:
-        produto = sessao.get(Produto, produto_id)
+        produto = sessao.scalars(consulta).one_or_none()
         if produto is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produto não encontrado")
-        return ProdutoResposta.model_validate(produto)
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Produto não encontrado",
+            )
+
+        resposta = ProdutoResposta.model_validate(produto)
+        salvar_produto_cache(resposta)
+        return resposta
 
 @router.put("/{produto_id}")
 def atualizar_produto(produto_id: int, dados: ProdutoCriar) -> ProdutoResposta:
@@ -39,6 +56,7 @@ def atualizar_produto(produto_id: int, dados: ProdutoCriar) -> ProdutoResposta:
 
         sessao.commit()
         sessao.refresh(produto)
+        invalidar_produto_cache(produto_id)
         return ProdutoResposta.model_validate(produto)
 
 @router.delete("/{produto_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -50,6 +68,7 @@ def deletar_produto(produto_id: int) -> Response:
         
         sessao.delete(produto)
         sessao.commit()
+        invalidar_produto_cache(produto_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.get("")
