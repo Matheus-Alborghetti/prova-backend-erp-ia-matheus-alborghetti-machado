@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status, Depends
 from typing import Annotated
 from decimal import Decimal
 from sqlalchemy.orm import Session
@@ -6,8 +6,9 @@ from sqlalchemy import select
 from database import engine
 from models.produto import Produto
 from schemas.produto import ProdutoCriar, ProdutoResposta
+from seguranca import exigir_usuario
 
-router = APIRouter(prefix="/produtos", tags=["Produtos"])
+router = APIRouter(prefix="/produtos", tags=["Produtos"], dependencies=[Depends(exigir_usuario)])
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def criar_produto(dados: ProdutoCriar) -> ProdutoResposta:
